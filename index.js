@@ -1,12 +1,11 @@
 const express=require('express')
-const Dbconnection=require("./database/db")
+const { testConnection }=require("./database/db")
 const cors=require("cors")
 const dotenv=require("dotenv")
 const bcrypt=require("bcrypt")
 const User=require("./model/User")
 const jwt=require("jsonwebtoken")
 const cookieParser = require("cookie-parser");
-// const mongoose=require("mongoose")
 
 dotenv.config();
 
@@ -22,7 +21,7 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
-Dbconnection();
+testConnection();
 
 
 app.get("/",(req,res)=>{
@@ -31,7 +30,7 @@ app.get("/",(req,res)=>{
 
 app.post("/register",async (req,res)=>{
     try{
-        const {name,username,email,password}=req.body;
+        const {name,username,email,role,password}=req.body;
 
         //to check if data exist or not
 
@@ -54,14 +53,15 @@ app.post("/register",async (req,res)=>{
             name,
             username,
             email,
+            role: role || 'user',
             password: hashedpass,
         })
 
-        const token= jwt.sign({id:user._id,email},process.env.key,{expiresIn:"1d"});
+        const token= jwt.sign({id:user.id,email},process.env.key,{expiresIn:"1d"});
 
         user.token=token;
         user.password=undefined;
-        
+
         res
         .status(200)
         .json({ message: "You have successfully registered!", user });
@@ -69,6 +69,7 @@ app.post("/register",async (req,res)=>{
     }
     catch(error){
         console.log(error)
+        res.status(500).json({ message: "Registration failed", error: error.message });
     }
 })
 
@@ -93,7 +94,7 @@ app.post("/login",async(req,res)=>{
             return res.status(401).json("incorrect password");
         }
 
-        const usertoken=jwt.sign({id:user._id},process.env.key,{expiresIn:"1d"});
+        const usertoken=jwt.sign({id:user.id},process.env.key,{expiresIn:"1d"});
 
         user.token=usertoken;
 
@@ -107,12 +108,13 @@ app.post("/login",async(req,res)=>{
             message: "You have successfully logged in!",
             success: true,
             usertoken,
-        
+
         })
 
     }
     catch(err){
         console.log(err);
+        res.status(500).json({ message: "Login failed", error: err.message });
     }
 })
 
@@ -126,10 +128,13 @@ app.get('/checkAuth', async(req, res) => {
 
     try {
         const decoded = jwt.verify(token, process.env.key);
-        const user = await User.findById(decoded.id).select('-password');
+        const user = await User.findById(decoded.id);
         if (!user) {
             return res.status(404).json({ message: "User not found" });
         }
+
+        // Remove password from response
+        delete user.password;
 
         res.status(200).json({ user });
     } catch (error) {

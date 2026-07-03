@@ -1,15 +1,26 @@
-const mongoose = require("mongoose");
+const { createClient } = require("@supabase/supabase-js");
 const env = require("dotenv");
 
 env.config();
 
-const dbconnection = async () => {
+// Create Supabase client
+const supabase = createClient(
+    process.env.SUPABASE_URL,
+    process.env.SUPABASE_ANON_KEY
+);
+
+// Test connection function (optional)
+const testConnection = async () => {
     try {
-        await mongoose.connect(process.env.mongo_url);
-        console.log("Database connected");
+        const { data, error } = await supabase.from('users').select('count').limit(1);
+        if (error) {
+            console.error("Supabase connection error:", error.message);
+        } else {
+            console.log("Supabase connected successfully");
+        }
     } catch (err) {
-        console.error("Database connection error:", err);
+        console.error("Supabase connection error:", err);
     }
 };
 
-module.exports=dbconnection;
+module.exports = { supabase, testConnection };
