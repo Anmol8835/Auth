@@ -11,10 +11,10 @@ dotenv.config();
 
 const app=express();
 
-const port=8000;
+const port=process.env.PORT || 8000;
 
 app.use(cors({
-    origin: 'http://localhost:5173', // or whatever port your React app is running on
+    origin: process.env.CORS_ORIGIN || 'http://localhost:5173', // set to the deployed frontend URL in production
     credentials: true // This allows cookies to be sent across domains
 }));
 app.use(express.json());
@@ -100,9 +100,16 @@ app.post("/login",async(req,res)=>{
 
         user.password=undefined;
 
+        // Cross-site cookies (Vercel <-> Render are different domains) require
+        // SameSite=None + Secure, which only works over HTTPS. Locally, over
+        // plain http, Secure would block the cookie entirely, so we only turn
+        // this on in production.
+        const isProd = process.env.NODE_ENV === 'production';
         const options={
             expires:new Date(Date.now()+1*24*60*60*1000),
-            httpOnly:true
+            httpOnly:true,
+            secure: isProd,
+            sameSite: isProd ? 'none' : 'lax'
         }
         res.status(200).cookie("token",usertoken,options).json({
             message: "You have successfully logged in!",
